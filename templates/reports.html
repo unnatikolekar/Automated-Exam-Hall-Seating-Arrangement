@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Reports - Exam Hall Seating System{% endblock %}
+{% block page_heading %}Examination Reports{% endblock %}
+{% block page_subtext %}Download seating arrangements, student slips, and hall utilization reports in PDF or CSV{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="form-group" style="max-width:380px;">
+    <label for="report-exam-select">Select Examination</label>
+    <select id="report-exam-select" class="form-control">
+      {% for ex in exams %}
+        <option value="{{ ex.id }}">{{ ex.exam_name }} ({{ ex.exam_date }} - {{ ex.session }})</option>
+      {% endfor %}
+    </select>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3>Available Reports</h3>
+  </div>
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Report Name</th>
+          <th>Description</th>
+          <th>Download Format</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1. Hall-Wise Seating Arrangement</strong></td>
+          <td>Complete room-by-room seat list ordered by hall, row, and seat number.</td>
+          <td>
+            <button class="btn btn-primary btn-xs" onclick="downloadReport('hall_wise', 'pdf')">Download PDF</button>
+            <button class="btn btn-outline btn-xs" onclick="downloadReport('hall_wise', 'csv')">Download CSV</button>
+          </td>
+        </tr>
+        <tr>
+          <td><strong>2. Student-Wise Seating Allocation</strong></td>
+          <td>Alphabetical/USN-ordered list of all students and their assigned halls and seats.</td>
+          <td>
+            <button class="btn btn-primary btn-xs" onclick="downloadReport('student_wise', 'pdf')">Download PDF</button>
+            <button class="btn btn-outline btn-xs" onclick="downloadReport('student_wise', 'csv')">Download CSV</button>
+          </td>
+        </tr>
+        <tr>
+          <td><strong>3. Individual Student Seat Allotment Slips</strong></td>
+          <td>Printable individual slips with Name, USN, Exam, Date, Subject, Hall, Row, and Seat No.</td>
+          <td>
+            <button class="btn btn-primary btn-xs" onclick="downloadReport('seat_slips', 'pdf')">Download PDF</button>
+          </td>
+        </tr>
+        <tr>
+          <td><strong>4. Examination-Wise Allocation Report</strong></td>
+          <td>Full examination allocation summary across all participating branches and classes.</td>
+          <td>
+            <button class="btn btn-primary btn-xs" onclick="downloadReport('exam_wise', 'pdf')">Download PDF</button>
+            <button class="btn btn-outline btn-xs" onclick="downloadReport('exam_wise', 'csv')">Download CSV</button>
+          </td>
+        </tr>
+        <tr>
+          <td><strong>5. Hall Utilization Report</strong></td>
+          <td>Total capacity, occupied seats, vacant seats, and utilization percentage per hall.</td>
+          <td>
+            <button class="btn btn-primary btn-xs" onclick="downloadReport('utilization', 'pdf')">Download PDF</button>
+            <button class="btn btn-outline btn-xs" onclick="downloadReport('utilization', 'csv')">Download CSV</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function downloadReport(reportType, fmt) {
+  const select = document.getElementById('report-exam-select');
+  const examId = select ? select.value : '';
+  if (reportType !== 'utilization' && !examId) {
+    alert('Please create and select an examination first.');
+    return;
+  }
+  const url = examId
+    ? `/reports/download/${reportType}/${fmt}?exam_id=${examId}`
+    : `/reports/download/${reportType}/${fmt}`;
+  window.location.href = url;
+}
+</script>
+{% endblock %}
+

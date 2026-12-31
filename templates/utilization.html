@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Hall Utilization - Exam Hall Seating System{% endblock %}
+{% block page_heading %}Hall Utilization{% endblock %}
+{% block page_subtext %}Seating capacity, occupied seats, vacant seats, and hall-wise utilization{% endblock %}
+
+{% block content %}
+<div class="card">
+  <form method="GET" action="{{ url_for('utilization') }}" style="display:flex; gap:10px; align-items:end; flex-wrap:wrap;">
+    <div class="form-group" style="margin-bottom:0; min-width:260px;">
+      <label for="util-exam-id">Select Examination</label>
+      <select id="util-exam-id" name="exam_id" class="form-control" onchange="this.form.submit()">
+        {% for ex in exams %}
+          <option value="{{ ex.id }}" {% if selected_exam_id == ex.id %}selected{% endif %}>
+            {{ ex.exam_name }} ({{ ex.exam_date }} - {{ ex.session }})
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+  </form>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <h3>{{ stats.total_available_seats }}</h3>
+    <p>Total Available Capacity</p>
+  </div>
+  <div class="stat-card">
+    <h3>{{ stats.occupied_seats }}</h3>
+    <p>Occupied Seats</p>
+  </div>
+  <div class="stat-card">
+    <h3>{{ stats.vacant_seats }}</h3>
+    <p>Vacant Seats</p>
+  </div>
+  <div class="stat-card">
+    <h3>{{ stats.utilization_pct }}%</h3>
+    <p>Overall Utilization</p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3>Hall-Wise Allocation &amp; Utilization</h3>
+  </div>
+  {% if stats.hall_utilization %}
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Hall Number</th>
+            <th>Hall Name</th>
+            <th>Total Capacity</th>
+            <th>Available Capacity</th>
+            <th>Occupied Seats</th>
+            <th>Vacant Seats</th>
+            <th>Utilization %</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in stats.hall_utilization %}
+          <tr>
+            <td><strong>{{ h.hall_number }}</strong></td>
+            <td>{{ h.hall_name }}</td>
+            <td>{{ h.total_capacity }}</td>
+            <td>{{ h.available_capacity or 0 }}</td>
+            <td>{{ h.occupied_seats }}</td>
+            <td>{{ h.vacant_seats }}</td>
+            <td>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <div class="progress-track" style="width:120px;">
+                  <div class="progress-fill" style="width:{{ h.utilization_pct }}%;"></div>
+                </div>
+                <strong>{{ h.utilization_pct }}%</strong>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p style="color:var(--text-muted);">No examination halls configured.</p>
+  {% endif %}
+</div>
+{% endblock %}
+

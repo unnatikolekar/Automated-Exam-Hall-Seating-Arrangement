@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Class Management - Exam Hall Seating System{% endblock %}
+{% block page_heading %}Class &amp; Branch Management{% endblock %}
+{% block page_subtext %}Manage branches, semesters, sections, and student groups{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <h3>Add New Class / Section</h3>
+  </div>
+  <form method="POST" action="{{ url_for('classes') }}" class="form-grid">
+    <div class="form-group">
+      <label for="branch">Branch</label>
+      <input type="text" id="branch" name="branch" class="form-control" placeholder="e.g. CSE, ECE, EEE" required>
+    </div>
+    <div class="form-group">
+      <label for="semester">Semester</label>
+      <input type="text" id="semester" name="semester" class="form-control" placeholder="e.g. 5" required>
+    </div>
+    <div class="form-group">
+      <label for="section">Section</label>
+      <input type="text" id="section" name="section" class="form-control" placeholder="e.g. A, B" required>
+    </div>
+    <div class="form-group">
+      <label for="class_name">Display Name (Optional)</label>
+      <input type="text" id="class_name" name="class_name" class="form-control" placeholder="Auto-generated if blank">
+    </div>
+    <div class="form-group">
+      <button type="submit" class="btn btn-primary">Add Class</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3>Registered Classes ({{ classes|length }})</h3>
+  </div>
+  {% if classes %}
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Class Name</th>
+            <th>Branch</th>
+            <th>Semester</th>
+            <th>Section</th>
+            <th>Enrolled Students</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in classes %}
+          <tr>
+            <td><strong>{{ c.class_name }}</strong></td>
+            <td><span class="badge badge-blue">{{ c.branch }}</span></td>
+            <td>Sem {{ c.semester }}</td>
+            <td>Sec {{ c.section }}</td>
+            <td>{{ c.student_count }}</td>
+            <td>
+              <form method="POST" action="{{ url_for('delete_class', class_id=c.id) }}" onsubmit="return confirm('Delete this class?');" style="display:inline;">
+                <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p style="color:var(--text-muted);">No classes created yet. Add a class above or upload students via CSV/PDF to auto-create classes.</p>
+  {% endif %}
+</div>
+{% endblock %}
+

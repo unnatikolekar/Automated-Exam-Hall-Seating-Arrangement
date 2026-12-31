@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.log
+.env
+uploads/*
+reports/*
+!uploads/student_import_template.csv
+!reports/.gitkeep

@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - Exam Hall Seating System{% endblock %}
+{% block page_heading %}Administrator Dashboard{% endblock %}
+{% block page_subtext %}Overview of students, classes, examination halls, and seating status{% endblock %}
+
+{% block content %}
+<div class="stats-grid">
+  <div class="stat-card">
+    <h3>{{ stats.total_students }}</h3>
+    <p>Total Students</p>
+    <span class="stat-subtext">Registered in database</span>
+  </div>
+
+  <div class="stat-card">
+    <h3>{{ stats.total_classes }}</h3>
+    <p>Total Classes</p>
+    <span class="stat-subtext">Branches, semesters &amp; sections</span>
+  </div>
+
+  <div class="stat-card">
+    <h3>{{ stats.total_halls }}</h3>
+    <p>Examination Halls</p>
+    <span class="stat-subtext">{{ stats.total_available_seats }} available seats</span>
+  </div>
+
+  <div class="stat-card">
+    <h3>{{ stats.total_exams }}</h3>
+    <p>Total Examinations</p>
+    <span class="stat-subtext">Scheduled exam sessions</span>
+  </div>
+
+  <div class="stat-card">
+    <h3>{{ stats.occupied_seats }}</h3>
+    <p>Occupied Seats</p>
+    <span class="stat-subtext">{{ stats.vacant_seats }} vacant seats</span>
+  </div>
+
+  <div class="stat-card">
+    <h3>{{ stats.utilization_pct }}%</h3>
+    <p>Hall Utilization</p>
+    <span class="stat-subtext">
+      {% if stats.selected_exam %}
+        {{ stats.selected_exam.exam_name }} ({{ stats.selected_exam.session }})
+      {% else %}
+        No examination selected
+      {% endif %}
+    </span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3>Quick Actions</h3>
+  </div>
+  <div style="display:flex; flex-wrap:wrap; gap:10px;">
+    <a href="{{ url_for('students') }}" class="btn btn-primary">Manage &amp; Upload Students</a>
+    <a href="{{ url_for('classes') }}" class="btn btn-outline">Manage Classes</a>
+    <a href="{{ url_for('subjects') }}" class="btn btn-outline">Subject Mappings</a>
+    <a href="{{ url_for('examinations') }}" class="btn btn-outline">Create Examination</a>
+    <a href="{{ url_for('halls') }}" class="btn btn-outline">Configure Exam Halls</a>
+    <a href="{{ url_for('seating') }}" class="btn btn-primary">Generate Seating Arrangement</a>
+    <a href="{{ url_for('reports') }}" class="btn btn-outline">Download Reports</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3>Hall-Wise Seating Summary</h3>
+    <a href="{{ url_for('utilization') }}" class="btn btn-sm btn-outline">View Detailed Utilization</a>
+  </div>
+  {% if stats.hall_utilization %}
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Hall Number</th>
+            <th>Hall Name</th>
+            <th>Available Capacity</th>
+            <th>Occupied Seats</th>
+            <th>Vacant Seats</th>
+            <th>Utilization</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in stats.hall_utilization %}
+          <tr>
+            <td><strong>{{ h.hall_number }}</strong></td>
+            <td>{{ h.hall_name }}</td>
+            <td>{{ h.available_capacity or 0 }}</td>
+            <td>{{ h.occupied_seats }}</td>
+            <td>{{ h.vacant_seats }}</td>
+            <td>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <div class="progress-track" style="width:110px;">
+                  <div class="progress-fill" style="width:{{ h.utilization_pct }}%;"></div>
+                </div>
+                <span>{{ h.utilization_pct }}%</span>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p style="color:var(--text-muted); font-size:0.9rem;">No examination halls configured yet. Go to <a href="{{ url_for('halls') }}">Exam Halls</a> to add your first hall.</p>
+  {% endif %}
+</div>
+{% endblock %}
+

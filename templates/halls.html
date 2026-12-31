@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}Exam Halls - Exam Hall Seating System{% endblock %}
+{% block page_heading %}Examination Hall Management{% endblock %}
+{% block page_subtext %}Configure hall dimensions, calculate capacity, and mark unavailable seats{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <h3>Add Examination Hall</h3>
+  </div>
+  <form method="POST" action="{{ url_for('halls') }}" class="form-grid">
+    <div class="form-group">
+      <label for="hall_number">Hall Number / Code</label>
+      <input type="text" id="hall_number" name="hall_number" class="form-control" placeholder="e.g. LH-101" required>
+    </div>
+    <div class="form-group">
+      <label for="hall_name">Hall Name</label>
+      <input type="text" id="hall_name" name="hall_name" class="form-control" placeholder="e.g. Main Block Lecture Hall 1" required>
+    </div>
+    <div class="form-group">
+      <label for="rows">Rows</label>
+      <input type="number" id="rows" name="rows" class="form-control" min="1" max="20" value="5" oninput="updateHallPreview()" required>
+    </div>
+    <div class="form-group">
+      <label for="columns">Columns</label>
+      <input type="number" id="columns" name="columns" class="form-control" min="1" max="20" value="6" oninput="updateHallPreview()" required>
+    </div>
+    <div class="form-group">
+      <label>Capacity Preview</label>
+      <div class="form-control" style="background:var(--primary-subtle); color:var(--primary); font-weight:700;" id="hall-cap-preview">30 seats</div>
+    </div>
+    <div class="form-group">
+      <button type="submit" class="btn btn-primary">Add Hall</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3>Configured Examination Halls ({{ halls|length }})</h3>
+  </div>
+  {% if halls %}
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Hall Number</th>
+            <th>Hall Name</th>
+            <th>Grid (Rows &times; Cols)</th>
+            <th>Total Capacity</th>
+            <th>Available Seats</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in halls %}
+          <tr>
+            <td><strong>{{ h.hall_number }}</strong></td>
+            <td>{{ h.hall_name }}</td>
+            <td>{{ h.rows }} &times; {{ h.columns }}</td>
+            <td>{{ h.total_capacity }}</td>
+            <td><span class="badge badge-green">{{ h.available_seats or 0 }} available</span></td>
+            <td>
+              <button type="button" class="btn btn-outline btn-xs" onclick="manageHallSeats({{ h.id }})">Manage Seats</button>
+              <button type="button" class="btn btn-outline btn-xs" onclick="openEditHall('{{ h.id }}', '{{ h.hall_number }}', '{{ h.hall_name|e }}', '{{ h.rows }}', '{{ h.columns }}')">Edit</button>
+              <form method="POST" action="{{ url_for('delete_hall', hall_id=h.id) }}" onsubmit="return confirm('Delete hall {{ h.hall_number }}?');" style="display:inline;">
+                <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p style="color:var(--text-muted);">No examination halls added yet.</p>
+  {% endif %}
+</div>
+
+<!-- Edit Hall Modal -->
+<div class="modal-overlay" id="edit-hall-modal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>Edit Examination Hall</h3>
+      <button type="button" onclick="closeModal('edit-hall-modal')" style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
+    </div>
+    <form method="POST" id="edit-hall-form">
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Hall Number</label>
+          <input type="text" name="hall_number" id="edit-hall-number" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label>Hall Name</label>
+          <input type="text" name="hall_name" id="edit-hall-name" class="form-control" required>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Rows</label>
+            <input type="number" name="rows" id="edit-hall-rows" class="form-control" min="1" max="20" required>
+          </div>
+          <div class="form-group">
+            <label>Columns</label>
+            <input type="number" name="columns" id="edit-hall-cols" class="form-control" min="1" max="20" required>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('edit-hall-modal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Seat Availability Modal -->
+<div class="modal-overlay" id="manage-seats-modal">
+  <div class="modal-box" style="max-width:740px;">
+    <div class="modal-header">
+      <h3 id="manage-seats-title">Mark Unavailable Seats</h3>
+      <button type="button" onclick="closeModal('manage-seats-modal')" style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:0.84rem; color:var(--text-secondary); margin-bottom:12px;">
+        Click any seat below to toggle between <strong>Available (Green)</strong> and <strong>Unavailable (Grey)</strong>.
+      </p>
+      <div id="manage-seats-grid" class="hall-grid-wrapper"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-primary" onclick="window.location.reload()">Done</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function updateHallPreview() {
+  const r = parseInt(document.getElementById('rows').value, 10) || 0;
+  const c = parseInt(document.getElementById('columns').value, 10) || 0;
+  document.getElementById('hall-cap-preview').textContent = `${r * c} seats`;
+}
+
+function openEditHall(id, num, name, rows, cols) {
+  document.getElementById('edit-hall-form').action = `/halls/edit/${id}`;
+  document.getElementById('edit-hall-number').value = num;
+  document.getElementById('edit-hall-name').value = name;
+  document.getElementById('edit-hall-rows').value = rows;
+  document.getElementById('edit-hall-cols').value = cols;
+  openModal('edit-hall-modal');
+}
+
+async function manageHallSeats(hallId) {
+  const resp = await fetch(`/api/halls/${hallId}/seats`);
+  const data = await resp.json();
+  if (!data.success) return;
+
+  const hall = data.hall;
+  document.getElementById('manage-seats-title').textContent = `Seat Availability — ${hall.hall_number} (${hall.hall_name})`;
+
+  const gridEl = document.getElementById('manage-seats-grid');
+  gridEl.innerHTML = `
+    <div class="seat-grid" style="grid-template-columns: repeat(${hall.columns}, minmax(80px, 1fr));">
+      ${data.seats.map(s => `
+        <div class="seat-cell ${s.is_available ? 'seat-available' : 'seat-unavailable'}"
+             onclick="toggleSeat(${s.id}, this)">
+          <div class="seat-usn">${s.seat_label}</div>
+          <div class="seat-sub">${s.is_available ? 'Available' : 'Unavailable'}</div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+  openModal('manage-seats-modal');
+}
+
+async function toggleSeat(seatId, el) {
+  const resp = await fetch(`/api/seats/${seatId}/toggle`, { method: 'POST' });
+  const data = await resp.json();
+  if (!data.success) return;
+  if (data.is_available === 1) {
+    el.className = 'seat-cell seat-available';
+    el.querySelector('.seat-sub').textContent = 'Available';
+  } else {
+    el.className = 'seat-cell seat-unavailable';
+    el.querySelector('.seat-sub').textContent = 'Unavailable';
+  }
+}
+</script>
+{% endblock %}
+

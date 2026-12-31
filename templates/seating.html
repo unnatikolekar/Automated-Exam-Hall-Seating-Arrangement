@@ -1,0 +1,403 @@
+
+{% extends "base.html" %}
+{% block title %}Seating Arrangement - Exam Hall Seating System{% endblock %}
+{% block page_heading %}Seating Arrangement &amp; Visual Layout{% endblock %}
+{% block page_subtext %}Generate, validate, and inspect examination seating arrangements{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="form-grid" style="align-items:end;">
+
+    <!-- Select Examination -->
+    <div class="form-group" style="margin-bottom:0;">
+      <label for="seating-exam-select">Select Examination</label>
+      <select id="seating-exam-select" class="form-control" onchange="onExamSelectChange()">
+        <option value="">-- Select Examination --</option>
+        {% for ex in exams %}
+          <option value="{{ ex.id }}" {% if selected_exam_id == ex.id %}selected{% endif %}>
+            {{ ex.exam_name }} ({{ ex.exam_date }} - {{ ex.session }})
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <!-- NEW: Select Hall for Allocation -->
+    <div class="form-group" style="margin-bottom:0;">
+      <label for="allocation-hall-select">Select Hall for Allocation</label>
+      <select id="allocation-hall-select" class="form-control">
+        <option value="">-- Select Hall --</option>
+        {% for h in halls %}
+          <option value="{{ h.id }}">
+            {{ h.hall_number }} — {{ h.hall_name }}
+            ({{ h.available_seats }} seats)
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <!-- Existing Hall View Filter -->
+    <div class="form-group" style="margin-bottom:0;">
+      <label for="hall-view-filter">Filter by Hall</label>
+      <select id="hall-view-filter" class="form-control" onchange="filterHallCards()">
+        <option value="ALL">All Examination Halls</option>
+        {% if layout %}
+          {% for h in layout.halls %}
+            <option value="{{ h.id }}">{{ h.hall_number }} — {{ h.hall_name }}</option>
+          {% endfor %}
+        {% endif %}
+      </select>
+    </div>
+
+    <!-- Diagonal Adjacency -->
+    <div class="form-group" style="margin-bottom:0;">
+      <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+        <input type="checkbox" id="check-diagonal-adj" onchange="refreshLayout()">
+        <span>Check Diagonal Adjacency</span>
+      </label>
+    </div>
+
+    <!-- Allocation Buttons -->
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button type="button" class="btn btn-primary" onclick="triggerAllocation(false)">
+        Generate Seating
+      </button>
+      <button type="button" class="btn btn-outline" onclick="triggerAllocation(true)">
+        Reallocate Seats
+      </button>
+    </div>
+
+  </div>
+
+  <div id="allocation-feedback" style="margin-top:14px;"></div>
+</div>
+
+<!-- Seat Color Legend -->
+<div class="card">
+  <div class="seat-legend">
+    <div class="legend-item">
+      <span class="legend-swatch swatch-available"></span>
+      Available Seat (Green)
+    </div>
+    <div class="legend-item">
+      <span class="legend-swatch swatch-allocated"></span>
+      Allocated Seat (Blue)
+    </div>
+    <div class="legend-item">
+      <span class="legend-swatch swatch-unavailable"></span>
+      Unavailable Seat (Grey)
+    </div>
+    <div class="legend-item">
+      <span class="legend-swatch swatch-invalid"></span>
+      Invalid / Conflicting Seat (Red)
+    </div>
+  </div>
+
+  <!-- Seating Layout -->
+  <div id="seating-halls-container">
+    {% if layout and layout.halls %}
+      {% for h in layout.halls %}
+      <div class="hall-visual-block" data-hall-id="{{ h.id }}" style="margin-bottom:26px;">
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+          <h4>{{ h.hall_number }} — {{ h.hall_name }} ({{ h.rows }} &times; {{ h.columns }})</h4>
+          <span class="badge badge-blue">
+            Occupied: {{ h.occupied_count }} / {{ h.available_count }}
+          </span>
+        </div>
+
+        <div class="invigilator-bar">Invigilator Desk / Front of Hall</div>
+
+        <div class="hall-grid-wrapper">
+          <div class="seat-grid" style="grid-template-columns: repeat({{ h.columns }}, minmax(115px, 1fr));">
+            {% for s in h.seats %}
+              {% set state_cls = 'seat-' + s.visual_state %}
+              <div class="seat-cell {{ state_cls }}"
+                   onclick='inspectSeat({{ s|tojson }})'>
+
+                {% if s.allocation %}
+                  <div class="seat-usn">{{ s.allocation.usn }}</div>
+                  <div class="seat-sub">
+                    {{ s.allocation.branch }} | {{ s.allocation.branch_subject_code }}
+                  </div>
+                  <div class="seat-sub" style="opacity:0.75;">
+                    {{ s.seat_label }}
+                  </div>
+                {% else %}
+                  <div class="seat-usn">{{ s.seat_label }}</div>
+                  <div class="seat-sub">
+                    {{ 'Unavailable' if s.visual_state == 'unavailable' else 'Available' }}
+                  </div>
+                {% endif %}
+
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p style="color:var(--text-muted);">
+        Select an examination and ensure examination halls are configured to view the seating layout.
+      </p>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Seat Details Modal -->
+<div class="modal-overlay" id="seat-detail-modal">
+  <div class="modal-box">
+
+    <div class="modal-header">
+      <h3 id="seat-modal-title">Seat Details</h3>
+      <button type="button"
+              onclick="closeModal('seat-detail-modal')"
+              style="background:none; border:none; font-size:20px; cursor:pointer;">
+        &times;
+      </button>
+    </div>
+
+    <div class="modal-body" id="seat-modal-body"></div>
+
+    <div class="modal-footer">
+      <button type="button"
+              class="btn btn-secondary"
+              onclick="closeModal('seat-detail-modal')">
+        Close
+      </button>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+
+{% block scripts %}
+<script>
+
+// Change Examination
+function onExamSelectChange() {
+  const examId = document.getElementById('seating-exam-select').value;
+
+  if (examId) {
+    window.location.href = `/seating?exam_id=${examId}`;
+  }
+}
+
+
+// Filter Hall Cards
+function filterHallCards() {
+  const val = document.getElementById('hall-view-filter').value;
+
+  document.querySelectorAll('.hall-visual-block').forEach(block => {
+    block.style.display =
+      (val === 'ALL' || block.dataset.hallId === val) ? 'block' : 'none';
+  });
+}
+
+
+// Generate / Reallocate Seating
+async function triggerAllocation(isReallocate) {
+
+  const examId = document.getElementById('seating-exam-select').value;
+  const hallId = document.getElementById('allocation-hall-select').value;
+  const checkDiag = document.getElementById('check-diagonal-adj').checked;
+  const fb = document.getElementById('allocation-feedback');
+
+  if (!examId) {
+    fb.innerHTML = '<div class="alert alert-warning">Please select an examination first.</div>';
+    return;
+  }
+
+  if (!hallId) {
+    fb.innerHTML = '<div class="alert alert-warning">Please select a hall first.</div>';
+    return;
+  }
+
+  if (isReallocate) {
+    const ok = confirm(
+      'Regenerating will replace the existing seating arrangement for this examination. Previous examination records will be preserved. Continue?'
+    );
+
+    if (!ok) return;
+  }
+
+  fb.innerHTML = '<div class="alert alert-info">Generating seating arrangement...</div>';
+
+  try {
+
+    const resp = await fetch('/api/seating/allocate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        exam_id: parseInt(examId, 10),
+        hall_id: parseInt(hallId, 10),
+        check_diagonal: checkDiag,
+        replace_existing: isReallocate
+      })
+    });
+
+    const data = await resp.json();
+
+    // Existing allocation confirmation
+    if (data.needs_confirmation) {
+
+      if (confirm(data.message)) {
+
+        const retry = await fetch('/api/seating/allocate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            exam_id: parseInt(examId, 10),
+            hall_id: parseInt(hallId, 10),
+            check_diagonal: checkDiag,
+            replace_existing: true
+          })
+        });
+
+        const retryData = await retry.json();
+        handleAllocationResult(retryData);
+
+      } else {
+        fb.innerHTML = '';
+      }
+
+      return;
+    }
+
+    handleAllocationResult(data);
+
+  } catch (error) {
+    fb.innerHTML =
+      '<div class="alert alert-danger">Something went wrong while generating seating. Please check the server and try again.</div>';
+    console.error(error);
+  }
+}
+
+
+// Display Allocation Result
+function handleAllocationResult(data) {
+
+  const fb = document.getElementById('allocation-feedback');
+
+  if (data.success) {
+    fb.innerHTML = `<div class="alert alert-success">${data.message}</div>`;
+    setTimeout(() => window.location.reload(), 600);
+  } else {
+    fb.innerHTML = `<div class="alert alert-danger">${data.message}</div>`;
+  }
+}
+
+
+// Refresh Seating Layout
+async function refreshLayout() {
+
+  const examId = document.getElementById('seating-exam-select').value;
+
+  if (!examId) return;
+
+  const checkDiag =
+    document.getElementById('check-diagonal-adj').checked ? '1' : '0';
+
+  const resp = await fetch(
+    `/api/seating/layout/${examId}?check_diagonal=${checkDiag}`
+  );
+
+  const data = await resp.json();
+
+  if (!data.success) return;
+
+  const fb = document.getElementById('allocation-feedback');
+
+  if (data.layout.total_allocated > 0 && !data.layout.validation.is_valid) {
+    fb.innerHTML =
+      `<div class="alert alert-danger">Validation Warning: ${data.layout.validation.errors[0]}</div>`;
+  } else {
+    fb.innerHTML = '';
+  }
+
+  const container = document.getElementById('seating-halls-container');
+
+  container.innerHTML = data.layout.halls.map(h => `
+    <div class="hall-visual-block" data-hall-id="${h.id}" style="margin-bottom:26px;">
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+        <h4>${h.hall_number} — ${h.hall_name} (${h.rows} &times; ${h.columns})</h4>
+        <span class="badge badge-blue">
+          Occupied: ${h.occupied_count} / ${h.available_count}
+        </span>
+      </div>
+
+      <div class="invigilator-bar">Invigilator Desk / Front of Hall</div>
+
+      <div class="hall-grid-wrapper">
+        <div class="seat-grid" style="grid-template-columns: repeat(${h.columns}, minmax(115px, 1fr));">
+
+          ${h.seats.map(s => `
+            <div class="seat-cell seat-${s.visual_state}"
+                 onclick='inspectSeat(${JSON.stringify(s)})'>
+
+              ${s.allocation ? `
+                <div class="seat-usn">${s.allocation.usn}</div>
+                <div class="seat-sub">${s.allocation.branch} | ${s.allocation.branch_subject_code}</div>
+                <div class="seat-sub" style="opacity:0.75;">${s.seat_label}</div>
+              ` : `
+                <div class="seat-usn">${s.seat_label}</div>
+                <div class="seat-sub">${s.visual_state === 'unavailable' ? 'Unavailable' : 'Available'}</div>
+              `}
+
+            </div>
+          `).join('')}
+
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  filterHallCards();
+}
+
+
+// Inspect Seat Details
+function inspectSeat(seat) {
+
+  const title = document.getElementById('seat-modal-title');
+  const body = document.getElementById('seat-modal-body');
+
+  title.textContent =
+    `Seat ${seat.seat_label} (Row ${seat.row_num}, Col ${seat.col_num})`;
+
+  if (seat.allocation) {
+
+    const a = seat.allocation;
+
+    body.innerHTML = `
+      <table class="data-table">
+        <tr><th>Student Name</th><td>${a.student_name}</td></tr>
+        <tr><th>USN</th><td><strong>${a.usn}</strong></td></tr>
+        <tr><th>Branch</th><td>${a.branch}</td></tr>
+        <tr><th>Semester</th><td>${a.semester}</td></tr>
+        <tr><th>Section</th><td>${a.section}</td></tr>
+        <tr><th>Common Subject</th><td>${a.subject_name} (Code: ${a.branch_subject_code})</td></tr>
+        <tr>
+          <th>Seat Status</th>
+          <td>
+            <span class="badge ${seat.visual_state === 'invalid' ? 'badge-red' : 'badge-blue'}">
+              ${seat.visual_state === 'invalid' ? 'Invalid / Adjacent Subject Clash' : 'Allocated (Valid)'}
+            </span>
+          </td>
+        </tr>
+      </table>
+    `;
+
+  } else {
+
+    body.innerHTML =
+      `<p style="color:var(--text-secondary);">This seat is currently <strong>${seat.visual_state.toUpperCase()}</strong>.</p>`;
+
+  }
+
+  openModal('seat-detail-modal');
+}
+
+</script>
+{% endblock %}

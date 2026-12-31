@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Subject Management - Exam Hall Seating System{% endblock %}
+{% block page_heading %}Common Subject &amp; Branch Mapping{% endblock %}
+{% block page_subtext %}Manage common subjects and branch-specific subject codes{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <h3>1. Add Common Subject</h3>
+  </div>
+  <form method="POST" action="{{ url_for('subjects') }}" class="form-grid">
+  <div class="form-group">
+    <label for="subject_name">Common Subject Name</label>
+    <input type="text" id="subject_name" name="subject_name"
+           class="form-control" placeholder="e.g. Mathematics" required>
+  </div>
+
+  <div class="form-group">
+    <button type="submit" class="btn btn-primary">Add Common Subject</button>
+  </div>
+</form>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3>2. Map Branch-Specific Subject Code to Common Subject</h3>
+  </div>
+  <form method="POST" action="{{ url_for('add_subject_mapping') }}" class="form-grid">
+    <div class="form-group">
+      <label for="subject_id">Common Subject</label>
+      <select id="subject_id" name="subject_id" class="form-control" required>
+        <option value="">-- Select Common Subject --</option>
+        {% for s in subjects %}
+          <option value="{{ s.id }}">{{ s.subject_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="map_branch">Branch</label>
+      <input type="text" id="map_branch" name="branch" class="form-control" placeholder="e.g. CSE, ECE, EEE" required>
+    </div>
+    <div class="form-group">
+    <label for="mapping_semester">Semester</label>
+    <input
+        type="text"
+        id="mapping_semester"
+        name="semester"
+        class="form-control"
+        placeholder="e.g. 5"
+        required
+    >
+</div>
+    <div class="form-group">
+      <label for="subject_code">Branch Subject Code</label>
+      <input type="text" id="subject_code" name="subject_code" class="form-control" placeholder="e.g. 22MAT51, 22EC51" required>
+    </div>
+    <div class="form-group">
+      <button type="submit" class="btn btn-primary">Add Mapping</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3>3. Associate Class Students with Common Subject</h3>
+  </div>
+  <form method="POST" action="{{ url_for('assign_subject_to_class') }}" class="form-grid">
+    <div class="form-group">
+      <label for="assign_class_id">Class / Section</label>
+      <select id="assign_class_id" name="class_id" class="form-control" required>
+        <option value="">-- Select Class --</option>
+        {% for c in classes %}
+          <option value="{{ c.id }}">{{ c.class_name }} ({{ c.student_count }} students)</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="assign_subject_id">Common Subject</label>
+      <select id="assign_subject_id" name="subject_id" class="form-control" required>
+        <option value="">-- Select Subject --</option>
+        {% for s in subjects %}
+          <option value="{{ s.id }}">{{ s.subject_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <button type="submit" class="btn btn-outline">Assign to Class Students</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3>Common Subjects &amp; Branch Code Mappings</h3>
+  </div>
+  {% if subjects %}
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+             <th>Subject Name</th>
+             <th>Mapped Branch Codes</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in subjects %}
+          <tr>
+            <td>{{ s.subject_name }}</td>
+            <td>{{ s.subject_name }}</td>
+            <td>
+              {% if s.mappings %}
+                {% for m in s.mappings %}
+                  <span class="badge badge-blue" style="margin:2px;">
+                    {{ m.branch }}: {{ m.subject_code }}
+                    <form method="POST" action="{{ url_for('delete_subject_mapping', mapping_id=m.id) }}" style="display:inline;">
+                      <button type="submit" style="background:none; border:none; color:#1d4ed8; cursor:pointer; font-weight:bold;" title="Remove mapping">&times;</button>
+                    </form>
+                  </span>
+                {% endfor %}
+              {% else %}
+                <span style="color:var(--text-muted); font-size:0.8rem;">No branch mappings yet</span>
+              {% endif %}
+            </td>
+            <td>
+              <form method="POST" action="{{ url_for('delete_subject', subject_id=s.id) }}" onsubmit="return confirm('Delete this common subject and its mappings?');" style="display:inline;">
+                <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p style="color:var(--text-muted);">No common subjects defined yet.</p>
+  {% endif %}
+</div>
+{% endblock %}
+

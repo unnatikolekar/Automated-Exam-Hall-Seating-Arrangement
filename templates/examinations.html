@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}Examination Management - Exam Hall Seating System{% endblock %}
+{% block page_heading %}Examination Management{% endblock %}
+{% block page_subtext %}Create examinations, assign participating classes and common subjects{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <h3>Create New Examination</h3>
+  </div>
+  <form method="POST" action="{{ url_for('examinations') }}">
+    <div class="form-grid">
+      <div class="form-group">
+        <label for="exam_name">Examination Name</label>
+        <input type="text" id="exam_name" name="exam_name" class="form-control" placeholder="e.g. VTU End Sem Exam - Dec 2026" required>
+      </div>
+      <div class="form-group">
+        <label for="exam_date">Examination Date</label>
+        <input type="date" id="exam_date" name="exam_date" class="form-control" required>
+      </div>
+      <div class="form-group">
+        <label for="session">Session</label>
+        <select id="session" name="session" class="form-control" required>
+          <option value="Morning">Morning</option>
+          <option value="Afternoon">Afternoon</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group" style="margin-top:8px;">
+      <label>Participating Classes &amp; Examination Common Subjects</label>
+      {% if classes and subjects %}
+        <div class="table-responsive" style="border:1px solid var(--border-color); border-radius:var(--radius-sm);">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width:60px;">Select</th>
+                <th>Class / Branch / Section</th>
+                <th>Students</th>
+                <th>Common Examination Subject</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for c in classes %}
+              <tr>
+                <td><input type="checkbox" name="class_ids" value="{{ c.id }}"></td>
+                <td><strong>{{ c.class_name }}</strong></td>
+                <td>{{ c.student_count }}</td>
+                <td>
+                  <select name="subject_for_class_{{ c.id }}" class="form-control" style="max-width:300px;">
+                    {% for s in class_subjects[c.id] %}
+    <option value="{{ s.id }}">
+        {{ s.subject_name }} ({{ s.display_code }})
+    </option>
+{% else %}
+    <option value="">No subjects mapped for this class</option>
+{% endfor %}
+                  </select>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p style="color:var(--amber); font-size:0.85rem;">Please create at least one Class and one Common Subject before creating an examination.</p>
+      {% endif %}
+    </div>
+
+    <button type="submit" class="btn btn-primary" style="margin-top:8px;">Create Examination</button>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3>Scheduled Examinations ({{ examinations|length }})</h3>
+  </div>
+  {% if examinations %}
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Examination Name</th>
+            <th>Date</th>
+            <th>Session</th>
+            <th>Participating Classes &amp; Subjects</th>
+            <th>Allocated</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ex in examinations %}
+          <tr>
+            <td><strong>{{ ex.exam_name }}</strong></td>
+            <td>{{ ex.exam_date }}</td>
+            <td><span class="badge badge-blue">{{ ex.session }}</span></td>
+            <td>
+              {% for cl in ex.classes %}
+                <span class="badge badge-grey" style="margin:2px;">{{ cl.class_name }} → {{ cl.subject_name }}</span>
+              {% endfor %}
+            </td>
+            <td><strong>{{ ex.allocated_count }}</strong></td>
+            <td>
+              <button type="button" class="btn btn-outline btn-xs" onclick="viewParticipants({{ ex.id }}, '{{ ex.exam_name|e }}')">View Students</button>
+              <a href="{{ url_for('seating', exam_id=ex.id) }}" class="btn btn-primary btn-xs">Seating</a>
+              <form method="POST" action="{{ url_for('delete_examination', exam_id=ex.id) }}" onsubmit="return confirm('Delete this examination and its allocations?');" style="display:inline;">
+                <button type="submit" class="btn btn-danger btn-xs">Delete</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p style="color:var(--text-muted);">No examinations scheduled yet.</p>
+  {% endif %}
+</div>
+
+<!-- Registered Participants Modal -->
+<div class="modal-overlay" id="participants-modal">
+  <div class="modal-box" style="max-width:720px;">
+    <div class="modal-header">
+      <h3 id="participants-modal-title">Registered Students</h3>
+      <button type="button" onclick="closeModal('participants-modal')" style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>USN</th>
+              <th>Name</th>
+              <th>Branch</th>
+              <th>Sem/Sec</th>
+              <th>Common Subject (Branch Code)</th>
+            </tr>
+          </thead>
+          <tbody id="participants-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('participants-modal')">Close</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function viewParticipants(examId, examName) {
+  document.getElementById('participants-modal-title').textContent = `Registered Students — ${examName}`;
+  const resp = await fetch(`/api/examinations/${examId}/participants`);
+  const data = await resp.json();
+  const tbody = document.getElementById('participants-tbody');
+  if (!data.participants || data.participants.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">No students registered in participating classes.</td></tr>';
+  } else {
+    tbody.innerHTML = data.participants.map(p => `
+      <tr>
+        <td><strong>${p.usn}</strong></td>
+        <td>${p.name}</td>
+        <td>${p.branch}</td>
+        <td>S${p.semester}-${p.section}</td>
+        <td>${p.subject_name} (${p.branch_subject_code})</td>
+      </tr>
+    `).join('');
+  }
+  openModal('participants-modal');
+}
+</script>
+{% endblock %}
+

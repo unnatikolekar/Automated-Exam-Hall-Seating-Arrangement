@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Exam Hall Seating System{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="app-sidebar">
+      <div class="sidebar-header">
+        <div class="brand-icon">EH</div>
+        <div class="brand-info">
+          <h1>ExamSeat Portal</h1>
+          <span>Examination Management</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <a class="nav-link {% if active_page == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}">
+          <span>Dashboard</span>
+        </a>
+        <a class="nav-link {% if active_page == 'students' %}active{% endif %}" href="{{ url_for('students') }}">
+          <span>Students</span>
+        </a>
+        <a class="nav-link {% if active_page == 'classes' %}active{% endif %}" href="{{ url_for('classes') }}">
+          <span>Class Management</span>
+        </a>
+        <a class="nav-link {% if active_page == 'subjects' %}active{% endif %}" href="{{ url_for('subjects') }}">
+          <span>Subject Management</span>
+        </a>
+        <a class="nav-link {% if active_page == 'examinations' %}active{% endif %}" href="{{ url_for('examinations') }}">
+          <span>Examination Management</span>
+        </a>
+        <a class="nav-link {% if active_page == 'halls' %}active{% endif %}" href="{{ url_for('halls') }}">
+          <span>Exam Halls</span>
+        </a>
+        <a class="nav-link {% if active_page == 'seating' %}active{% endif %}" href="{{ url_for('seating') }}">
+          <span>Seating Arrangement</span>
+        </a>
+        <a class="nav-link {% if active_page == 'utilization' %}active{% endif %}" href="{{ url_for('utilization') }}">
+          <span>Hall Utilization</span>
+        </a>
+        <a class="nav-link {% if active_page == 'reports' %}active{% endif %}" href="{{ url_for('reports') }}">
+          <span>Reports</span>
+        </a>
+        <a class="nav-link nav-logout" href="{{ url_for('logout') }}">
+          <span>Logout</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        Signed in as: <strong>{{ session.get('admin_name', 'Administrator') }}</strong>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle-btn" id="menu-toggle-btn" type="button">Menu</button>
+          <div class="page-title">
+            <h2>{% block page_heading %}Dashboard{% endblock %}</h2>
+            <p>{% block page_subtext %}Automated Examination Seating Management System{% endblock %}</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span>{{ session.get('admin_email', '') }}</span>
+        </div>
+      </header>
+
+      <div class="content-area">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="alert alert-{{ category }}">{{ message }}</div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
+
